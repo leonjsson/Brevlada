@@ -1,0 +1,505 @@
+<!DOCTYPE html>
+<html lang="sv">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Brevlådan">
+<meta name="theme-color" content="#0f0e17">
+<title>Brevlådan</title>
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="icon.svg">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=DM+Serif+Display&family=DM+Sans:wght@300;400;500&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #0f0e17;
+    --surface: #1a1927;
+    --surface2: #22203a;
+    --accent: #ff6b35;
+    --accent2: #ffd166;
+    --text: #fffffe;
+    --muted: #a7a9be;
+    --success: #4ecdc4;
+    --danger: #ff6b6b;
+    --radius: 20px;
+  }
+  * { margin:0; padding:0; box-sizing:border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { height:100%; background: var(--bg); color: var(--text); font-family: 'DM Sans', sans-serif; overflow: hidden; }
+
+  .app { height: 100dvh; display: flex; flex-direction: column; max-width: 430px; margin: 0 auto; position: relative; }
+
+  /* SETUP SCREEN */
+  #setup-screen {
+    position: fixed; inset: 0; background: var(--bg); z-index: 100;
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    padding: 2rem; gap: 1.5rem;
+  }
+  #setup-screen.hidden { display: none; }
+  .setup-logo { font-size: 64px; margin-bottom: 0.5rem; }
+  .setup-title { font-family: 'DM Serif Display', serif; font-size: 32px; color: var(--text); text-align: center; }
+  .setup-sub { font-size: 15px; color: var(--muted); text-align: center; line-height: 1.6; max-width: 280px; }
+  .setup-card { background: var(--surface); border-radius: var(--radius); padding: 1.5rem; width: 100%; border: 1px solid rgba(255,255,255,0.07); }
+  .setup-card label { display: block; font-size: 12px; color: var(--muted); text-transform: uppercase; letter-spacing: 1px; margin-bottom: 8px; }
+  .setup-card input {
+    width: 100%; background: var(--surface2); border: 1px solid rgba(255,255,255,0.1);
+    border-radius: 12px; padding: 12px 16px; color: var(--text); font-family: 'DM Sans', sans-serif;
+    font-size: 15px; outline: none; margin-bottom: 12px;
+  }
+  .setup-card input:focus { border-color: var(--accent); }
+  .setup-card input:last-child { margin-bottom: 0; }
+  .btn-primary {
+    width: 100%; background: var(--accent); color: var(--text); border: none;
+    border-radius: 14px; padding: 16px; font-family: 'DM Sans', sans-serif;
+    font-size: 16px; font-weight: 500; cursor: pointer; transition: opacity 0.15s, transform 0.1s;
+  }
+  .btn-primary:active { opacity: 0.85; transform: scale(0.98); }
+
+  /* MAIN APP */
+  .top-bar {
+    padding: 3rem 1.5rem 1rem;
+    display: flex; justify-content: space-between; align-items: flex-start;
+  }
+  .top-title { font-family: 'DM Serif Display', serif; font-size: 28px; }
+  .top-sub { font-size: 13px; color: var(--muted); margin-top: 2px; }
+  .settings-btn {
+    width: 40px; height: 40px; background: var(--surface); border-radius: 50%;
+    border: none; cursor: pointer; display: flex; align-items: center; justify-content: center;
+    font-size: 18px; flex-shrink: 0;
+  }
+
+  .content { flex: 1; overflow-y: auto; padding: 0 1.5rem 1rem; }
+  .content::-webkit-scrollbar { display: none; }
+
+  /* STATUS HERO */
+  .status-hero {
+    background: var(--surface); border-radius: var(--radius); padding: 2rem;
+    text-align: center; margin-bottom: 1rem; border: 1px solid rgba(255,255,255,0.06);
+    position: relative; overflow: hidden;
+  }
+  .status-hero::before {
+    content: ''; position: absolute; inset: 0;
+    background: radial-gradient(circle at 50% 0%, rgba(255,107,53,0.12) 0%, transparent 70%);
+    pointer-events: none;
+  }
+  .mailbox-icon { font-size: 56px; margin-bottom: 1rem; display: block; transition: transform 0.3s; }
+  .mailbox-icon.bounce { animation: bounce 0.5s ease; }
+  @keyframes bounce { 0%,100%{transform:scale(1)} 50%{transform:scale(1.15)} }
+  .status-text { font-family: 'DM Serif Display', serif; font-size: 22px; margin-bottom: 6px; }
+  .status-time { font-size: 13px; color: var(--muted); }
+  .pulse-dot {
+    display: inline-block; width: 8px; height: 8px; border-radius: 50%;
+    background: var(--success); margin-right: 6px; vertical-align: middle;
+    animation: pulse 2s infinite;
+  }
+  .pulse-dot.offline { background: var(--danger); animation: none; }
+  @keyframes pulse { 0%,100%{opacity:1} 50%{opacity:0.4} }
+
+  /* ALERT BANNER */
+  .alert-banner {
+    background: linear-gradient(135deg, #ff6b35, #ffd166);
+    border-radius: 14px; padding: 1rem 1.25rem;
+    display: flex; align-items: center; gap: 12px;
+    margin-bottom: 1rem; display: none;
+  }
+  .alert-banner.show { display: flex; animation: slideIn 0.3s ease; }
+  @keyframes slideIn { from{opacity:0;transform:translateY(-10px)} to{opacity:1;transform:translateY(0)} }
+  .alert-banner-icon { font-size: 24px; }
+  .alert-banner-text { flex: 1; }
+  .alert-banner-title { font-weight: 500; font-size: 15px; color: #0f0e17; }
+  .alert-banner-sub { font-size: 12px; color: rgba(15,14,23,0.7); margin-top: 2px; }
+  .alert-dismiss { background: rgba(15,14,23,0.15); border: none; border-radius: 8px; padding: 6px 10px; cursor: pointer; font-size: 12px; color: #0f0e17; font-family: 'DM Sans'; }
+
+  /* TEST BUTTON */
+  .test-btn {
+    width: 100%; background: var(--surface2); border: 1px solid rgba(255,255,255,0.08);
+    border-radius: 14px; padding: 14px; color: var(--muted); font-family: 'DM Sans', sans-serif;
+    font-size: 14px; cursor: pointer; margin-bottom: 1.5rem; transition: all 0.15s;
+  }
+  .test-btn:active { background: var(--surface); color: var(--text); }
+
+  /* SECTION */
+  .section-label { font-size: 11px; color: var(--muted); text-transform: uppercase; letter-spacing: 1.5px; margin-bottom: 10px; }
+
+  /* HISTORY */
+  .history-list { display: flex; flex-direction: column; gap: 8px; margin-bottom: 1.5rem; }
+  .history-item {
+    background: var(--surface); border-radius: 14px; padding: 14px 16px;
+    display: flex; align-items: center; gap: 14px;
+    border: 1px solid rgba(255,255,255,0.05);
+    animation: fadeIn 0.3s ease;
+  }
+  @keyframes fadeIn { from{opacity:0;transform:translateX(-8px)} to{opacity:1;transform:translateX(0)} }
+  .hist-accent { width: 3px; height: 36px; border-radius: 2px; background: var(--surface2); flex-shrink: 0; }
+  .hist-accent.today { background: var(--accent); }
+  .hist-info { flex: 1; }
+  .hist-day { font-size: 14px; font-weight: 500; }
+  .hist-time { font-size: 12px; color: var(--muted); margin-top: 2px; }
+  .hist-count { font-size: 12px; color: var(--accent); background: rgba(255,107,53,0.12); padding: 4px 10px; border-radius: 20px; }
+  .empty-state { text-align: center; padding: 2rem 0; color: var(--muted); font-size: 14px; }
+
+  /* STATS ROW */
+  .stats-row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 1.5rem; }
+  .stat-card { background: var(--surface); border-radius: 16px; padding: 1rem; border: 1px solid rgba(255,255,255,0.05); }
+  .stat-num { font-family: 'DM Serif Display', serif; font-size: 28px; color: var(--accent); }
+  .stat-label { font-size: 12px; color: var(--muted); margin-top: 2px; }
+
+  /* SETTINGS OVERLAY */
+  #settings-overlay {
+    position: fixed; inset: 0; background: rgba(0,0,0,0.7); z-index: 50;
+    display: flex; flex-direction: column; justify-content: flex-end;
+    opacity: 0; pointer-events: none; transition: opacity 0.25s;
+  }
+  #settings-overlay.open { opacity: 1; pointer-events: all; }
+  .settings-sheet {
+    background: var(--surface); border-radius: 24px 24px 0 0; padding: 1.5rem;
+    transform: translateY(100%); transition: transform 0.3s cubic-bezier(.32,0,.67,0);
+  }
+  #settings-overlay.open .settings-sheet { transform: translateY(0); transition: transform 0.3s cubic-bezier(.33,1,.68,1); }
+  .sheet-handle { width: 40px; height: 4px; background: rgba(255,255,255,0.2); border-radius: 2px; margin: 0 auto 1.5rem; }
+  .sheet-title { font-family: 'DM Serif Display', serif; font-size: 22px; margin-bottom: 1.5rem; }
+  .setting-row { display: flex; justify-content: space-between; align-items: center; padding: 14px 0; border-bottom: 1px solid rgba(255,255,255,0.06); }
+  .setting-row:last-of-type { border-bottom: none; }
+  .setting-info .setting-name { font-size: 15px; }
+  .setting-info .setting-desc { font-size: 12px; color: var(--muted); margin-top: 2px; }
+  .toggle { width: 44px; height: 26px; background: var(--surface2); border-radius: 13px; position: relative; cursor: pointer; border: none; transition: background 0.2s; flex-shrink: 0; }
+  .toggle.on { background: var(--accent); }
+  .toggle-knob { width: 20px; height: 20px; background: white; border-radius: 50%; position: absolute; top: 3px; left: 3px; transition: left 0.2s; }
+  .toggle.on .toggle-knob { left: 21px; }
+  .conn-status { font-size: 12px; padding: 4px 10px; border-radius: 20px; background: rgba(78,205,196,0.15); color: var(--success); }
+  .conn-status.offline { background: rgba(255,107,107,0.15); color: var(--danger); }
+  .reset-btn { width: 100%; margin-top: 1rem; background: rgba(255,107,107,0.1); border: 1px solid rgba(255,107,107,0.2); color: var(--danger); border-radius: 12px; padding: 12px; font-family: 'DM Sans'; font-size: 14px; cursor: pointer; }
+
+  /* NOTIF TOAST */
+  .toast {
+    position: fixed; top: 1rem; left: 50%; transform: translateX(-50%) translateY(-120%);
+    background: var(--text); color: var(--bg); border-radius: 14px; padding: 12px 20px;
+    display: flex; align-items: center; gap: 10px; font-size: 14px; font-weight: 500;
+    z-index: 200; transition: transform 0.35s cubic-bezier(.33,1,.68,1); white-space: nowrap;
+    box-shadow: 0 8px 32px rgba(0,0,0,0.4);
+  }
+  .toast.show { transform: translateX(-50%) translateY(0); }
+  .toast-icon { font-size: 20px; }
+</style>
+</head>
+<body>
+
+<!-- TOAST -->
+<div class="toast" id="toast">
+  <span class="toast-icon">📬</span>
+  <span id="toast-text">Du har fått post!</span>
+</div>
+
+<!-- SETUP SCREEN -->
+<div id="setup-screen">
+  <div class="setup-logo">📬</div>
+  <div class="setup-title">Brevlådan</div>
+  <div class="setup-sub">Anslut till din sensor genom att fylla i dina Adafruit IO-uppgifter nedan.</div>
+  <div class="setup-card">
+    <label>Adafruit IO Användarnamn</label>
+    <input type="text" id="io-user" placeholder="ditt-användarnamn" autocapitalize="none">
+    <label>Adafruit IO API-nyckel</label>
+    <input type="password" id="io-key" placeholder="aio_xxxxxxxxxxxxxx" autocapitalize="none">
+    <label>Feed-namn (standard: brevlada)</label>
+    <input type="text" id="io-feed" placeholder="brevlada" autocapitalize="none">
+  </div>
+  <button class="btn-primary" onclick="saveSetup()">Anslut sensor</button>
+  <div style="font-size:13px;color:var(--muted);text-align:center;line-height:1.6;">
+    Skapa gratis konto på <span style="color:var(--accent)">io.adafruit.com</span>
+  </div>
+</div>
+
+<!-- MAIN APP -->
+<div class="app" id="main-app" style="display:none">
+  <div class="top-bar">
+    <div>
+      <div class="top-title">Brevlådan</div>
+      <div class="top-sub"><span class="pulse-dot" id="conn-dot"></span><span id="conn-label">Ansluter...</span></div>
+    </div>
+    <button class="settings-btn" onclick="openSettings()">⚙️</button>
+  </div>
+
+  <div class="content">
+    <!-- ALERT -->
+    <div class="alert-banner" id="alert-banner">
+      <div class="alert-banner-icon">📬</div>
+      <div class="alert-banner-text">
+        <div class="alert-banner-title">Du har fått post!</div>
+        <div class="alert-banner-sub" id="alert-time">Precis nyss</div>
+      </div>
+      <button class="alert-dismiss" onclick="dismissAlert()">OK</button>
+    </div>
+
+    <!-- STATUS -->
+    <div class="status-hero">
+      <span class="mailbox-icon" id="mailbox-icon">📭</span>
+      <div class="status-text" id="status-text">Brevlådan är tom</div>
+      <div class="status-time" id="status-time">Väntar på data...</div>
+    </div>
+
+    <!-- TEST -->
+    <button class="test-btn" onclick="testSensor()">Testa sensorn manuellt</button>
+
+    <!-- STATS -->
+    <div class="stats-row">
+      <div class="stat-card">
+        <div class="stat-num" id="stat-today">0</div>
+        <div class="stat-label">Leveranser idag</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-num" id="stat-total">0</div>
+        <div class="stat-label">Totalt denna vecka</div>
+      </div>
+    </div>
+
+    <!-- HISTORY -->
+    <div class="section-label">Historik</div>
+    <div class="history-list" id="history-list">
+      <div class="empty-state">Ingen historik ännu</div>
+    </div>
+  </div>
+</div>
+
+<!-- SETTINGS OVERLAY -->
+<div id="settings-overlay" onclick="closeSettingsIfBg(event)">
+  <div class="settings-sheet">
+    <div class="sheet-handle"></div>
+    <div class="sheet-title">Inställningar</div>
+
+    <div class="setting-row">
+      <div class="setting-info">
+        <div class="setting-name">Push-notiser</div>
+        <div class="setting-desc">Avisering när post anländer</div>
+      </div>
+      <button class="toggle on" id="toggle-notis" onclick="toggleSetting('notis', this)"><div class="toggle-knob"></div></button>
+    </div>
+    <div class="setting-row">
+      <div class="setting-info">
+        <div class="setting-name">Tyst läge</div>
+        <div class="setting-desc">22:00 – 07:00</div>
+      </div>
+      <button class="toggle" id="toggle-tyst" onclick="toggleSetting('tyst', this)"><div class="toggle-knob"></div></button>
+    </div>
+    <div class="setting-row">
+      <div class="setting-info">
+        <div class="setting-name">Daglig sammanfattning</div>
+        <div class="setting-desc">Varje kväll kl 20:00</div>
+      </div>
+      <button class="toggle" id="toggle-daglig" onclick="toggleSetting('daglig', this)"><div class="toggle-knob"></div></button>
+    </div>
+    <div class="setting-row">
+      <div class="setting-info">
+        <div class="setting-name">Sensoranslutning</div>
+        <div class="setting-desc" id="settings-user-label">–</div>
+      </div>
+      <span class="conn-status" id="settings-conn-status">Offline</span>
+    </div>
+
+    <button class="reset-btn" onclick="resetSetup()">Byt Adafruit IO-konto</button>
+  </div>
+</div>
+
+<script>
+const STORAGE_KEY = 'brevlada_config';
+const HISTORY_KEY = 'brevlada_history';
+
+let config = null;
+let pollInterval = null;
+let history = [];
+let settings = { notis: true, tyst: false, daglig: false };
+let connected = false;
+let lastValue = null;
+
+function saveSetup() {
+  const user = document.getElementById('io-user').value.trim();
+  const key = document.getElementById('io-key').value.trim();
+  const feed = document.getElementById('io-feed').value.trim() || 'brevlada';
+  if (!user || !key) { alert('Fyll i både användarnamn och API-nyckel.'); return; }
+  config = { user, key, feed };
+  localStorage.setItem(STORAGE_KEY, JSON.stringify(config));
+  startApp();
+}
+
+function loadConfig() {
+  const raw = localStorage.getItem(STORAGE_KEY);
+  if (raw) { config = JSON.parse(raw); return true; }
+  return false;
+}
+
+function loadHistory() {
+  const raw = localStorage.getItem(HISTORY_KEY);
+  if (raw) history = JSON.parse(raw);
+}
+
+function saveHistory() {
+  localStorage.setItem(HISTORY_KEY, JSON.stringify(history.slice(0, 50)));
+}
+
+function startApp() {
+  document.getElementById('setup-screen').classList.add('hidden');
+  document.getElementById('main-app').style.display = 'flex';
+  document.getElementById('settings-user-label').textContent = config.user + ' / ' + config.feed;
+  loadHistory();
+  renderHistory();
+  updateStats();
+  pollAdafruit();
+  pollInterval = setInterval(pollAdafruit, 5000);
+  requestNotificationPermission();
+}
+
+async function pollAdafruit() {
+  try {
+    const url = `https://io.adafruit.com/api/v2/${config.user}/feeds/${config.feed}/data/last`;
+    const res = await fetch(url, { headers: { 'X-AIO-Key': config.key } });
+    if (!res.ok) throw new Error('HTTP ' + res.status);
+    const data = await res.json();
+    setConnected(true);
+
+    if (data.value && data.value !== lastValue) {
+      const ts = new Date(data.created_at);
+      const now = new Date();
+      const diff = (now - ts) / 1000;
+      if (diff < 30) {
+        triggerPostDetected(ts);
+      }
+      lastValue = data.value;
+    }
+    const ts = new Date(data.created_at);
+    document.getElementById('status-time').textContent = 'Senast aktiv: ' + formatTime(ts);
+  } catch (e) {
+    setConnected(false);
+  }
+}
+
+function setConnected(val) {
+  connected = val;
+  const dot = document.getElementById('conn-dot');
+  const label = document.getElementById('conn-label');
+  const statusEl = document.getElementById('settings-conn-status');
+  if (val) {
+    dot.classList.remove('offline');
+    label.textContent = 'Sensor ansluten';
+    statusEl.textContent = 'Online';
+    statusEl.classList.remove('offline');
+  } else {
+    dot.classList.add('offline');
+    label.textContent = 'Ingen anslutning';
+    statusEl.textContent = 'Offline';
+    statusEl.classList.add('offline');
+  }
+}
+
+function triggerPostDetected(ts) {
+  const icon = document.getElementById('mailbox-icon');
+  icon.textContent = '📬';
+  icon.classList.add('bounce');
+  setTimeout(() => { icon.classList.remove('bounce'); icon.textContent = '📭'; }, 4000);
+
+  document.getElementById('status-text').textContent = 'Post har anlänt!';
+  document.getElementById('status-time').textContent = 'Detekterad ' + formatTime(ts);
+
+  const banner = document.getElementById('alert-banner');
+  document.getElementById('alert-time').textContent = formatTime(ts);
+  banner.classList.add('show');
+
+  showToast('📬', 'Du har fått post!');
+
+  const entry = { date: ts.toISOString(), count: 1 };
+  const today = toDateStr(ts);
+  const existing = history.find(h => toDateStr(new Date(h.date)) === today);
+  if (existing) { existing.count++; existing.date = ts.toISOString(); }
+  else { history.unshift(entry); }
+  saveHistory();
+  renderHistory();
+  updateStats();
+
+  if (settings.notis && 'Notification' in window && Notification.permission === 'granted') {
+    const hour = ts.getHours();
+    const quiet = settings.tyst && (hour >= 22 || hour < 7);
+    if (!quiet) new Notification('Brevlådan', { body: 'Du har fått post!', icon: 'icon.svg' });
+  }
+}
+
+function dismissAlert() {
+  document.getElementById('alert-banner').classList.remove('show');
+  document.getElementById('status-text').textContent = 'Brevlådan är tom';
+}
+
+function testSensor() {
+  triggerPostDetected(new Date());
+  if (config) {
+    fetch(`https://io.adafruit.com/api/v2/${config.user}/feeds/${config.feed}/data`, {
+      method: 'POST',
+      headers: { 'X-AIO-Key': config.key, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ value: 'test_' + Date.now() })
+    });
+  }
+}
+
+function renderHistory() {
+  const list = document.getElementById('history-list');
+  if (!history.length) { list.innerHTML = '<div class="empty-state">Ingen historik ännu</div>'; return; }
+  const today = toDateStr(new Date());
+  list.innerHTML = history.slice(0, 10).map((h, i) => {
+    const d = new Date(h.date);
+    const isToday = toDateStr(d) === today;
+    return `<div class="history-item">
+      <div class="hist-accent ${isToday ? 'today' : ''}"></div>
+      <div class="hist-info">
+        <div class="hist-day">${isToday ? 'Idag' : formatDate(d)}</div>
+        <div class="hist-time">Senaste: ${formatTime(d)}</div>
+      </div>
+      <div class="hist-count">${h.count} ggr</div>
+    </div>`;
+  }).join('');
+}
+
+function updateStats() {
+  const today = toDateStr(new Date());
+  const todayEntry = history.find(h => toDateStr(new Date(h.date)) === today);
+  document.getElementById('stat-today').textContent = todayEntry ? todayEntry.count : 0;
+  const total = history.slice(0, 7).reduce((s, h) => s + h.count, 0);
+  document.getElementById('stat-total').textContent = total;
+}
+
+function showToast(icon, text) {
+  const t = document.getElementById('toast');
+  document.getElementById('toast-text').textContent = text;
+  t.classList.add('show');
+  setTimeout(() => t.classList.remove('show'), 3000);
+}
+
+function openSettings() { document.getElementById('settings-overlay').classList.add('open'); }
+function closeSettingsIfBg(e) { if (e.target === document.getElementById('settings-overlay')) closeSettings(); }
+function closeSettings() { document.getElementById('settings-overlay').classList.remove('open'); }
+
+function toggleSetting(key, el) {
+  el.classList.toggle('on');
+  settings[key] = el.classList.contains('on');
+}
+
+function resetSetup() {
+  localStorage.removeItem(STORAGE_KEY);
+  clearInterval(pollInterval);
+  location.reload();
+}
+
+function requestNotificationPermission() {
+  if ('Notification' in window && Notification.permission === 'default') {
+    Notification.requestPermission();
+  }
+}
+
+function toDateStr(d) { return d.toISOString().slice(0, 10); }
+function formatTime(d) { return d.toLocaleTimeString('sv-SE', { hour: '2-digit', minute: '2-digit' }); }
+function formatDate(d) { return d.toLocaleDateString('sv-SE', { weekday: 'long', day: 'numeric', month: 'long' }); }
+
+if ('serviceWorker' in navigator) {
+  navigator.serviceWorker.register('sw.js').catch(() => {});
+}
+
+if (loadConfig()) { startApp(); }
+</script>
+</body>
+</html>
